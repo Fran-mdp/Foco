@@ -40,6 +40,23 @@ import Foundation
     precondition(week.dayCount == 5 && week.daily.count == 5, "Future days never enter daily average denominator")
     precondition(week.points.suffix(2).allSatisfy { $0.seconds == 0 }, "Remaining weekend has no future focus time")
     precondition(week.chartEnd == week.bounds.end, "Weekly chart domain includes entire final day")
+    let pastWeek = metrics(.week, anchor: week.previousAnchor)
+    let earlierWeek = metrics(.week, anchor: pastWeek.previousAnchor)
+    precondition(pastWeek.bounds.end == week.bounds.start && earlierWeek.bounds.end == pastWeek.bounds.start,
+        "Previous week can be selected repeatedly across months and years")
+    precondition(week.nextAnchor == nil && pastWeek.nextAnchor == week.bounds.start && pastWeek.total == 0,
+        "Next week returns to the current range and past weeks use their own totals")
+    let novemberNow = date("2026-12-01T17:00:00Z")
+    var novemberState = FocusState()
+    novemberState.records = [
+        FocusRecord(id: "outside", startedAt: date("2026-11-19T20:00:00Z").timeIntervalSince1970, seconds: 3600, completed: true),
+        FocusRecord(id: "first", startedAt: date("2026-11-20T10:00:00Z").timeIntervalSince1970, seconds: 3600, completed: true),
+        FocusRecord(id: "last", startedAt: date("2026-12-01T15:00:00Z").timeIntervalSince1970, seconds: 1800, completed: true)
+    ]
+    let range = FocusMetrics(state: novemberState, now: novemberNow, calendar: cal, period: .custom, anchor: novemberNow,
+        customStart: date("2026-11-20T12:00:00Z"), customEnd: novemberNow)
+    precondition(range.total == 5400 && range.dayCount == 12 && range.sessions.count == 2,
+        "Custom range crosses months and includes both selected dates")
     let emptyWeek = FocusMetrics(state: FocusState(), now: now, calendar: cal, period: .week, anchor: now, customStart: now, customEnd: now)
     precondition(emptyWeek.points.count == 7 && emptyWeek.points.allSatisfy { $0.seconds == 0 }, "Empty week retains all seven dates")
     let closedWeek = metrics(.week, anchor: date("2025-12-15T12:00:00Z"))

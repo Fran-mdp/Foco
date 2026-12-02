@@ -7,7 +7,12 @@ struct ProgressDashboard: View {
     @ViewState private var anchor = Date()
     @ViewState private var from = Calendar.current.date(byAdding: .day, value: -6, to: Date())!
     @ViewState private var to = Date()
+    @ViewState private var openCalendar: CalendarField?
     @ViewState private var selectedDate: Date?
+
+    private enum CalendarField {
+        case anchor, start, end
+    }
     @ViewState private var visibleRecords = 20
     @ViewState private var selectedGoalID: String?
     @ViewState private var ratingRecord: FocusRecord?
@@ -28,13 +33,13 @@ struct ProgressDashboard: View {
                 }.pickerStyle(.menu).help("Todo mi foco incluye todos los objetivos y los bloques sin objetivo.")
                 if period == .custom {
                     ViewThatFits(in: .horizontal) {
-                        HStack { rangeFields }
-                        VStack(alignment: .leading, spacing: 12) { rangeFields }
+                        HStack(spacing: 12) { rangeFields }
+                        VStack(alignment: .leading, spacing: 10) { rangeFields }
                     }
                 } else {
-                    DatePicker("Fecha de referencia", selection: $anchor, in: ...model.now, displayedComponents: .date).datePickerStyle(.field)
+                    periodNavigation
                 }
-                Text("\(metrics.bounds.start.formatted(date: .abbreviated, time: .omitted)) — \(Calendar.current.date(byAdding: .day, value: -1, to: metrics.bounds.end)!.formatted(date: .abbreviated, time: .omitted))")
+                Text(periodSummary)
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.foco)
             }.padding(18).panel()
             if let goal = model.goals.first(where: { $0.id == selectedGoalID }) {
@@ -128,14 +133,64 @@ struct ProgressDashboard: View {
         .sheet(item: $ratingRecord) { record in
             SessionReviewSheet(record: record, isPrompt: false).environmentObject(model)
         }
+        .onChange(of: metrics.bounds) { _, _ in selectedDate = nil; visibleRecords = 20 }
         .onChange(of: selectedGoalID) { _, _ in selectedDate = nil; visibleRecords = 20 }
         .onChange(of: model.state.revision) { _, _ in
             if let selectedGoalID, !model.goals.contains(where: { $0.id == selectedGoalID }) { self.selectedGoalID = nil }
         }
     }
-    @ViewBuilder var rangeFields: some View {
-        DatePicker("Desde", selection: $from, in: ...model.now, displayedComponents: .date)
-        DatePicker("Hasta", selection: $to, in: min(from, model.now)...model.now, displayedComponents: .date)
+    private var periodSummary: String {
+        let start = metrics.bounds.start
+        let end = Calendar.current.date(byAdding: .day, value: -1, to: metrics.bounds.end)!
+        let first = start.formatted(date: .abbreviated, time: .omitted)
+        guard start != end else { return first }
+        return "\(first) – \(end.formatted(date: .abbreviated, time: .omitted))"
+    }
+
+    private var periodNavigation: some View {
+        HStack(spacing: 8) {
+            Button { anchor = metrics.previousAnchor } label: {
+                Image(systemName: "chevron.left")
+            }.help("Período anterior").accessibilityLabel("Período anterior")
+            Button {
+                if let next = metrics.nextAnchor { anchor = next }
+            } label: {
+                Image(systemName: "chevron.right")
+            }.disabled(metrics.nextAnchor == nil).help("Período siguiente").accessibilityLabel("Período siguiente")
+            Button("Ir a hoy") { anchor = model.now }.disabled(metrics.nextAnchor == nil)
+            calendarButton("Ir a fecha", field: .anchor, date: $anchor, showDate: false)
+        }.buttonStyle(FocoSecondaryStyle())
+    }
+
+    @ViewBuilder private var rangeFields: some View {
+        calendarButton("Desde", field: .start, date: Binding(get: { from }, set: { date in
+            from = date
+            if Calendar.current.startOfDay(for: to) < Calendar.current.startOfDay(for: date) { to = date }
+        }))
+        calendarButton("Hasta", field: .end, date: Binding(get: { to }, set: { date in
+            to = date
+            if Calendar.current.startOfDay(for: from) > Calendar.current.startOfDay(for: date) { from = date }
+        }))
+        Button("Hasta hoy") { to = model.now }.buttonStyle(FocoSecondaryStyle())
+    }
+
+    private func calendarButton(_ title: String, field: CalendarField, date: Binding<Date>, showDate: Bool = true) -> some View {
+        let value = date.wrappedValue.formatted(date: .abbreviated, time: .omitted)
+        return Button { openCalendar = field } label: {
+            Label(showDate ? "\(title) \(value)" : title, systemImage: "calendar")
+                .fixedSize()
+        }
+        .buttonStyle(FocoSecondaryStyle())
+        .popover(isPresented: Binding(get: { openCalendar == field }, set: { presented in
+            if !presented && openCalendar == field { openCalendar = nil }
+        })) {
+            VStack(alignment: .leading, spacing: 12) {
+                DatePicker(title, selection: date, in: ...model.now, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                Button("Listo") { openCalendar = nil }
+                    .keyboardShortcut(.defaultAction)
+            }.padding(16).frame(width: 290)
+        }
     }
     func metric(_ title: String, value: String, detail: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {

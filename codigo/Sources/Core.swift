@@ -230,10 +230,11 @@ final class FocusStore {
             state.revision += 1
         }
     }
-    func stop(now: Double = Date().timeIntervalSince1970) throws {
+    func stop(expectedID: String? = nil, allowFirm: Bool = false, now: Double = Date().timeIntervalSince1970) throws {
         try transaction { state in
             state.expire(at: now)
-            guard state.session?.firm != true else { throw FocusError.firm }
+            guard let session = state.session, expectedID == nil || expectedID == session.id else { return }
+            guard !session.firm || (allowFirm && expectedID == session.id) else { throw FocusError.firm }
             state.finish(at: now, completed: false)
         }
     }

@@ -77,8 +77,9 @@ final class FocoModel: ObservableObject {
             lastFinished = nil; tick(); showTimer = false
         } catch { self.error = error.localizedDescription }
     }
-    func stop() {
-        do { try store.stop(); tick() } catch { self.error = error.localizedDescription }
+    func stop(_ session: FocusSession) {
+        do { try store.stop(expectedID: session.id, allowFirm: session.firm); tick() }
+        catch { self.error = error.localizedDescription }
     }
     func togglePause() {
         do { try store.setPaused(session?.isPaused != true); tick() } catch { self.error = error.localizedDescription }
@@ -330,6 +331,7 @@ struct ContentView: View {
     @EnvironmentObject var model: FocoModel
     @Environment(\.colorScheme) var scheme
     @ViewState private var finishConfirm = false
+    @ViewState private var sessionToFinish: FocusSession?
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -374,10 +376,13 @@ struct ContentView: View {
         .alert("No pudimos completar la acción", isPresented: Binding(get: {model.error != nil}, set: {if !$0 {model.error = nil}})) {
             Button("Entendido") { model.error = nil }
         } message: { Text(model.error ?? "") }
-        .confirmationDialog("¿Terminar esta sesión?", isPresented: $finishConfirm, titleVisibility: .visible) {
-            Button("Terminar y desbloquear") { model.stop() }
+        .confirmationDialog(sessionToFinish?.firm == true ? "¿Salir del modo firme antes de tiempo?" : "¿Terminar esta sesión?",
+                            isPresented: $finishConfirm, titleVisibility: .visible, presenting: sessionToFinish) { session in
+            Button("Terminar y desbloquear", role: session.firm ? .destructive : nil) { model.stop(session) }
             Button("Seguir concentrado", role: .cancel) {}
-        } message: { Text("Se guardará el tiempo que llevás y terminará el bloqueo de esta sesión.") }
+        } message: { _ in
+            Text("Se guardará el tiempo de foco que llevás y se liberarán los sitios y apps bloqueados por Foco.")
+        }
     }
     var background: some View {
         ZStack {
@@ -430,12 +435,13 @@ struct ContentView: View {
                 }.buttonStyle(FocoPrimaryStyle())
                 Text(model.session?.isPaused == true ? "El reloj está pausado. El bloqueo sigue activo." : "Podés pausar para descansar sin sumar tiempo.")
                     .font(.system(size: 12)).foregroundStyle(Color.focoSecondary).multilineTextAlignment(.center)
-                if model.session!.firm {
-                    Label("La sesión termina al cumplir el tiempo de foco.", systemImage: "lock.fill")
-                        .font(.system(size: 12)).foregroundStyle(Color.focoSecondary)
-                } else {
-                    Button { finishConfirm = true } label: { Label("Terminar sesión", systemImage: "stop.fill") }
-                        .buttonStyle(FocoSecondaryStyle())
+                if let session = model.session {
+                    Button {
+                        sessionToFinish = session
+                        finishConfirm = true
+                    } label: {
+                        Label(session.firm ? "Salida de emergencia…" : "Terminar sesión", systemImage: session.firm ? "lock.open" : "stop.fill")
+                    }.buttonStyle(FocoSecondaryStyle())
                 }
             }
         }.padding(22).panel(24)
@@ -474,7 +480,7 @@ struct ContentView: View {
                 Text("Flexible").tag(false)
                 Text("Firme").tag(true)
             }.pickerStyle(.segmented).labelsHidden()
-            Label(model.firm ? "Te comprometés hasta que termine el tiempo." : "Podés terminar la sesión cuando quieras.", systemImage: model.firm ? "lock" : "hand.raised")
+            Label(model.firm ? "El bloqueo dura hasta que se cumpla el tiempo. La salida de emergencia pide confirmación." : "Podés terminar la sesión cuando quieras.", systemImage: model.firm ? "lock" : "hand.raised")
                 .font(.system(size: 11)).foregroundStyle(Color.focoSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -562,7 +568,7 @@ struct TimerSheet: View {
                 Text("min").font(.system(size: 12)).foregroundStyle(Color.focoSecondary)
             }
             Picker("Modo", selection: $model.firm) { Text("Flexible").tag(false); Text("Firme").tag(true) }.pickerStyle(.segmented)
-            Text(model.firm ? "Firme: no podés terminar desde la app antes de tiempo. Desactivar el complemento permite eludirlo." : "Flexible: podés terminar cuando quieras. Tu tiempo queda guardado.")
+            Text(model.firm ? "Firme: si necesitás salir antes, usá la salida de emergencia y confirmá para desbloquear." : "Flexible: podés terminar cuando quieras. Tu tiempo queda guardado.")
                 .font(.system(size: 12)).foregroundStyle(Color.focoSecondary).fixedSize(horizontal: false, vertical: true)
             Button { model.start(timed: true) } label: { Label("Iniciar \(model.minutes) \(model.minutes == 1 ? "minuto" : "minutos")", systemImage: "play.fill").frame(maxWidth: .infinity).padding(.vertical, 10) }.buttonStyle(FocoPrimaryStyle()).controlSize(.large)
                 .disabled(Int(custom).map { !(1...180).contains($0) } ?? true)

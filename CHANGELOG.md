@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.7.4
+
+- Navegación por semanas anteriores y calendario para consultar fechas y rangos personalizados.
+- Salida de emergencia del modo firme con confirmación. Guarda el tiempo de foco ya registrado, incluso si el bloque está en pausa.
+
 ## 0.7.3
 
 - El selector de tareas del próximo bloque muestra solo las tareas del objetivo elegido. Sin objetivo, muestra todas las tareas disponibles.

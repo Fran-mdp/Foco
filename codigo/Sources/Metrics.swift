@@ -27,6 +27,8 @@ struct FocusMetrics {
         let component: Calendar.Component = period == .day ? .day : period == .week ? .weekOfYear : period == .month ? .month : .year
         return cal.dateInterval(of: component, for: anchor)!
     }
+    var previousAnchor: Date { bounds.start.addingTimeInterval(-1) }
+    var nextAnchor: Date? { bounds.end <= now ? bounds.end : nil }
     var visibleEnd: Date { min(bounds.end, calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!) }
     var dayCount: Int { max(1, calendar.dateComponents([.day], from: bounds.start, to: max(bounds.start, visibleEnd)).day ?? 1) }
     func seconds(in interval: DateInterval) -> Double {

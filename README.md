@@ -27,10 +27,10 @@ El complemento se carga localmente y los permisos se conceden por dominio en ese
 En **Foco → Editar bloqueos**, elegí sitios y aplicaciones. Guardá tu trabajo antes de empezar: las apps elegidas reciben una solicitud de cierre.
 
 - **Flexible → Iniciar foco:** empieza al instante y podés terminar cuando quieras.
-- **Configurar duración:** elegí los minutos. **Firme** mantiene el compromiso hasta que termina el tiempo.
+- **Configurar duración:** elegí los minutos. **Firme** bloquea hasta que termina el tiempo. Si necesitás cortar antes, tocá **Salida de emergencia…** y confirmá. Foco guarda el tiempo que llevabas.
 - **Pausar:** detiene el cronómetro; los bloqueos siguen activos.
 - **Mis tareas:** agregá una tarea y elegila para acumular varios bloques sobre ella. El porcentaje lo registrás vos.
-- **Mi progreso:** revisá día, semana, mes, año o fechas, y encontrá tus logros debajo del gráfico y las tareas.
+- **Mi progreso:** revisá tus horas por día, semana, mes o año. Usá las flechas para ir a semanas anteriores o elegí **Fechas** para indicar **Desde** y **Hasta**. Tus logros están debajo del gráfico y las tareas.
 
 Foco ayuda a concentrarte; el modo firme se puede eludir desactivando el complemento o usando otro navegador. No es un control parental ni un bloqueo imposible de quitar.
 

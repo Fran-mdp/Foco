@@ -86,6 +86,20 @@ struct CoreTests {
         var paused = FocusState()
         paused.records = [FocusRecord(id: "pause-midnight", startedAt: ts-100, seconds: 100, completed: false, intervals: [FocusInterval(start: ts-100, end: ts-50), FocusInterval(start: ts+100, end: ts+150)])]
         check(store.todaySeconds(now: today.addingTimeInterval(3600), state: paused) == 50, "daily totals exclude pause across midnight")
+        let emergencyStart = t + 1100
+        try store.acknowledge(profile: "profile-A", appliedID: "", error: nil, now: emergencyStart)
+        try store.start(duration: 60, firm: true, now: emergencyStart)
+        let emergencyID = try store.read(now: emergencyStart).session!.id
+        try store.stop(expectedID: "old-session", allowFirm: true, now: emergencyStart + 5)
+        check((try store.read(now: emergencyStart + 5)).session?.id == emergencyID, "stale confirmation cannot stop another session")
+        try store.setPaused(true, now: emergencyStart + 12)
+        try store.stop(expectedID: emergencyID, allowFirm: true, now: emergencyStart + 100)
+        state = try reloaded.read(now: emergencyStart + 101)
+        check(state.session == nil && state.records.first?.id == emergencyID && state.records.first?.seconds == 12
+            && state.records.first?.completed == false && state.pendingQualityRecordID == emergencyID,
+            "firm emergency stop clears the session and preserves active minutes and review")
+        try store.stop(expectedID: emergencyID, allowFirm: true, now: emergencyStart + 102)
+        check((try store.read(now: emergencyStart + 102)).records.count == 4, "repeated confirmation cannot duplicate a record")
         try Data("broken".utf8).write(to: dir.appendingPathComponent("state.json"))
         do { _ = try store.read(); fatalError("Corrupt state reset silently") }
         catch FocusError.corrupt { checks += 1; print("PASS corrupt state fails visibly") }
